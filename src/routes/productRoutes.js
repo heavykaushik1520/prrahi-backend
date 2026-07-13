@@ -9,7 +9,8 @@ const {
   getProductById,
   updateProduct,
   deleteProduct,
-  searchProductsByName
+  searchProductsByName,
+  reorderProducts,
 } = require('../controllers/productController');
 
 // Public routes
@@ -20,6 +21,7 @@ router.get('/products/:id', getProductById);
 
 // Admin-only routes
 router.post('/products' ,createProduct);
+router.put('/products/reorder', isAdmin, reorderProducts);
 router.put('/products/:id', isAdmin, updateProduct);
 router.delete('/products/:id', isAdmin, deleteProduct);
 

@@ -66,6 +66,12 @@ const Product = sequelize.define(
       type: DataTypes.STRING,
       allowNull: false,
     },
+
+    sortOrder: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 0,
+    },
   },
   {
     tableName: "products",

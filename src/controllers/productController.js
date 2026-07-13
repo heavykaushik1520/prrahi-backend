@@ -18,7 +18,11 @@ async function createProduct(req, res) {
                 if (productData.price < 0) {
                     return res.status(400).json({ message: "Price cannot be negative." });
                 }
-                const newProduct = await Product.create({ ...productData });
+                const maxSortOrder = (await Product.max("sortOrder")) || 0;
+                const newProduct = await Product.create({
+                    ...productData,
+                    sortOrder: maxSortOrder + 1,
+                });
                 if (files && files.length > 0) {
                     const imageRecords = files.map((file) => ({
                         imageUrl: `/uploads/images/${file.filename}`,
@@ -147,6 +151,10 @@ async function searchProductsByName(req, res) {
                     [Op.like]: `%${name}%` 
                 },
             },
+            order: [
+                ["sortOrder", "ASC"],
+                ["createdAt", "ASC"],
+            ],
             include: {
                 model: ProductImage,
                 as: "images",
@@ -173,7 +181,8 @@ async function getAllProducts(req, res) {
             limit: parseInt(limit),
             offset: offset,
             order: [
-                ['createdAt', 'ASC'] // Changed from DESC to ASC
+                ["sortOrder", "ASC"],
+                ["createdAt", "ASC"],
             ],
             include: [
                 { model: ProductImage, as: "images" },
@@ -191,6 +200,41 @@ async function getAllProducts(req, res) {
     }
 }
 
+async function reorderProducts(req, res) {
+    try {
+        const { order } = req.body;
+
+        if (!Array.isArray(order) || order.length === 0) {
+            return res.status(400).json({
+                message: "order must be a non-empty array of product IDs.",
+            });
+        }
+
+        const transaction = await Product.sequelize.transaction();
+        try {
+            await Promise.all(
+                order.map((id, index) =>
+                    Product.update(
+                        { sortOrder: index + 1 },
+                        { where: { id }, transaction }
+                    )
+                )
+            );
+            await transaction.commit();
+            res.status(200).json({ message: "Product order updated successfully." });
+        } catch (err) {
+            await transaction.rollback();
+            throw err;
+        }
+    } catch (error) {
+        console.error("Error reordering products:", error);
+        res.status(500).json({
+            message: "Failed to reorder products",
+            error: error.message,
+        });
+    }
+}
+
 module.exports = {
   createProduct,
   getAllProducts,
@@ -198,4 +242,5 @@ module.exports = {
   updateProduct,
   deleteProduct,
   searchProductsByName,
+  reorderProducts,
 };
